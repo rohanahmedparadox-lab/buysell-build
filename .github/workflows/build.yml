@@ -1,0 +1,44 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -o buysell.zip -d .
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Download Hind Siliguri font
+        run: |
+          mkdir -p app/src/main/res/font
+          base=https://github.com/google/fonts/raw/main/ofl/hindsiliguri
+          curl -fsSL -o app/src/main/res/font/hindsiliguri_regular.ttf  $base/HindSiliguri-Regular.ttf
+          curl -fsSL -o app/src/main/res/font/hindsiliguri_medium.ttf   $base/HindSiliguri-Medium.ttf
+          curl -fsSL -o app/src/main/res/font/hindsiliguri_semibold.ttf $base/HindSiliguri-SemiBold.ttf
+          curl -fsSL -o app/src/main/res/font/hindsiliguri_bold.ttf     $base/HindSiliguri-Bold.ttf
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon
+
+      - name: Show signing SHA-1
+        run: keytool -list -v -keystore app/buysell.keystore -storepass buysell123 | grep SHA1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BuySell-APK
+          path: app/build/outputs/apk/release/*.apk
