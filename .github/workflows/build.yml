@@ -1,9 +1,13 @@
 name: Build APK
 
 on:
-  workflow_dispatch:
   push:
-    branches: [main]
+    paths:
+      - buysell.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,7 +27,7 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Download Hind Siliguri font
+      - name: Download Bangla font
         run: |
           mkdir -p app/src/main/res/font
           base=https://github.com/google/fonts/raw/main/ofl/hindsiliguri
@@ -35,10 +39,17 @@ jobs:
       - name: Build release APK
         run: gradle assembleRelease --no-daemon
 
-      - name: Show signing SHA-1
-        run: keytool -list -v -keystore app/buysell.keystore -storepass buysell123 | grep SHA1
-
-      - uses: actions/upload-artifact@v4
+      - name: Keep a copy of the APK
+        uses: actions/upload-artifact@v4
         with:
-          name: BuySell-APK
+          name: BuySell-apk
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Publish release (the app looks for this to offer the update)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk BuySell.apk
+          gh release create "v${{ github.run_number }}" BuySell.apk \
+            --title "BuySell ${{ github.run_number }}" \
+            --notes "অ্যাপ আপডেট এসেছে। আপডেট চেপে ইনস্টল করুন।"
